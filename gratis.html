@@ -50,6 +50,8 @@ input[type=file]{display:none}
   <div class="row"><button class="sec" id="flip">Objek: gelap</button><button class="sec" id="again">Ulang</button></div>
   <label class="sl">Ambang warna <span id="tv"></span><input type="range" id="thr" min="-60" max="60" value="0"></label>
   <label class="sl">Abaikan bintik kecil <span id="mv"></span><input type="range" id="minA" min="1" max="100" value="12"></label>
+  <div class="row"><button id="savecfg">Simpan pengaturan</button><button class="sec" id="rstcfg">Reset</button></div>
+  <div class="msg" id="cfgmsg"></div>
   <div class="msg">Kalau ada yang tidak terhitung atau ada bintik yang ikut terhitung, geser dua slider di atas sampai titik hijau pas. Objek yang menempel dihitung dari perbandingan luas (ditandai ×2, ×3).</div>
 </div>
 
@@ -57,6 +59,7 @@ input[type=file]{display:none}
 (function(){
 var $=function(i){return document.getElementById(i)};
 var vid=$('vid'),shot=$('shot'),ov=$('ov'),hint=$('hint'),go=$('go'),st=$('status'),res=$('res');
+var cfg=null;try{cfg=JSON.parse(localStorage.getItem('cfg')||'null')}catch(e){}
 var camOK=false,haveImg=false,W=0,H=0,gray=null,dark=true,blobs=[],adj=0;
 
 function refresh(){go.disabled=!(camOK||haveImg)}
@@ -86,7 +89,9 @@ function loadSource(src,w,h){
   for(var j=0;j<H;j++){sum+=gray[j*W]+gray[j*W+W-1];n+=2}
   dark=(sum/n)>128; // latar terang -> objek gelap
   haveImg=true;refresh();
-  $('thr').value=0;$('minA').value=12;adj=0;process();
+  if(cfg){dark=!!cfg.dark;$('thr').value=cfg.thr;$('minA').value=cfg.minA;$('cfgmsg').textContent='Memakai pengaturan tersimpan.'}
+  else{$('thr').value=0;$('minA').value=12;$('cfgmsg').textContent=''}
+  adj=0;process();
 }
 
 function otsu(){
@@ -158,6 +163,16 @@ shot.addEventListener('load',function(){if(blobs.length)draw()});
 $('thr').addEventListener('input',process);
 $('minA').addEventListener('input',process);
 $('flip').addEventListener('click',function(){dark=!dark;adj=0;process()});
+$('savecfg').addEventListener('click',function(){
+  cfg={thr:Number($('thr').value),minA:Number($('minA').value),dark:dark};
+  try{localStorage.setItem('cfg',JSON.stringify(cfg));$('cfgmsg').textContent='Pengaturan disimpan. Foto berikutnya memakai pengaturan ini.'}
+  catch(e){$('cfgmsg').textContent='Browser menolak menyimpan pengaturan.'}
+});
+$('rstcfg').addEventListener('click',function(){
+  cfg=null;try{localStorage.removeItem('cfg')}catch(e){}
+  $('thr').value=0;$('minA').value=12;adj=0;process();
+  $('cfgmsg').textContent='Pengaturan dikembalikan ke awal.';
+});
 $('minus').addEventListener('click',function(){adj--;show()});
 $('plus').addEventListener('click',function(){adj++;show()});
 $('again').addEventListener('click',function(){
